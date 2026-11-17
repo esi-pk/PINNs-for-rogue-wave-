@@ -1,0 +1,107 @@
+{
+  "mode": "DEMO",
+  "config": {
+    "x_min": -6.0,
+    "x_max": 6.0,
+    "n_condition": 128,
+    "n_bc_each_side": 128,
+    "n_residual": 512,
+    "candidate_pool": 2048,
+    "candidate_chunk": 64,
+    "adaptive_fraction": 0.6,
+    "uniform_exploration": 0.3,
+    "stages": 4,
+    "adam_steps_per_stage": 500,
+    "learning_rate": 0.0008,
+    "hidden_width": 64,
+    "hidden_layers": 4,
+    "fourier_frequencies": [
+      1.0,
+      2.0,
+      4.0
+    ],
+    "causal_bins": 6,
+    "causal_epsilon": 2.0,
+    "condition_weight": 50.0,
+    "boundary_weight": 10.0,
+    "event_residual_weight": 0.5,
+    "event_departure_weight": 0.2,
+    "event_curvature_weight": 0.3,
+    "score_floor": 0.05,
+    "rad_exponent": 2.0,
+    "rad_uniform_constant": 1.0,
+    "gravis_temperature": 2.0,
+    "gravis_components": 4,
+    "gravis_fit_multiplier": 4,
+    "importance_clip_min": 0.2,
+    "importance_clip_max": 5.0,
+    "lbfgs_max_iter": 75,
+    "lbfgs_learning_rate": 0.5,
+    "gradient_clip_norm": 100.0,
+    "evaluation_nx": 241,
+    "evaluation_nt": 121,
+    "independent_residual_points": 4096,
+    "seed": 1234
+  },
+  "protocols": {
+    "reconstruction": {
+      "key": "reconstruction",
+      "label": "Event-centred reconstruction",
+      "t_min": 0.0,
+      "t_max": 2.0,
+      "condition_time": 0.0,
+      "boundary_mode": "background",
+      "description": "Exact peak supplied at t=0; model predicts decay."
+    },
+    "forecast": {
+      "key": "forecast",
+      "label": "Pre-event forecast",
+      "t_min": -2.0,
+      "t_max": 0.0,
+      "condition_time": -2.0,
+      "boundary_mode": "background",
+      "description": "Only the weak state at t=-2 is supplied; peak at t=0 unseen."
+    }
+  },
+  "methods": {
+    "Vanilla-PINN": {
+      "model": "RawPINN",
+      "causal": false,
+      "sampling": "uniform"
+    },
+    "RAD-PINN": {
+      "model": "RawPINN",
+      "causal": false,
+      "sampling": "rad"
+    },
+    "GRAVIS-PINN": {
+      "model": "RawPINN",
+      "causal": false,
+      "sampling": "gravis"
+    },
+    "BF-Hard-PINN": {
+      "model": "BackgroundFactoredPINN",
+      "causal": false,
+      "sampling": "uniform"
+    },
+    "Causal-BF-PINN": {
+      "model": "BackgroundFactoredPINN",
+      "causal": true,
+      "sampling": "uniform"
+    },
+    "ECBF-PINN": {
+      "model": "BackgroundFactoredPINN",
+      "causal": true,
+      "sampling": "event"
+    }
+  },
+  "torch": "2.15.0+cpu",
+  "numpy": "1.26.4",
+  "device": "cpu",
+  "threads": 4,
+  "sanity_checks": {
+    "exact_residual_max_raw": 3.972054645195637e-15,
+    "exact_residual_max_factored": 5.0242958677880805e-15,
+    "hard_condition_error": 0.0
+  }
+}

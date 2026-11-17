@@ -1,0 +1,7 @@
+{
+  "peak amplitude < 5%": false,
+  "peak time <= dt": true,
+  "peak location <= dx": true,
+  "event window < 10%": false,
+  "exceedance IoU > 0.8": false
+}

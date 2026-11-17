@@ -1,0 +1,112 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\citation{kharif2003,akhmediev2009}
+\citation{peregrine1983}
+\citation{kibler2010}
+\citation{chabchoub2011}
+\citation{raissi2019,lu2021deepxde}
+\citation{pu2021}
+\@writefile{toc}{\contentsline {section}{\numberline {1}Introduction}{1}{section.1}\protected@file@percent }
+\citation{benjaminfeir1967}
+\citation{tancik2020}
+\@writefile{toc}{\contentsline {paragraph}{Scope.}{2}{section*.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2}Problem set-up}{2}{section.2}\protected@file@percent }
+\newlabel{sec:problem}{{2}{2}{Problem set-up}{section.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.1}Equation and reference solution}{2}{subsection.2.1}\protected@file@percent }
+\newlabel{eq:nls}{{1}{2}{Equation and reference solution}{equation.1}{}}
+\newlabel{eq:peregrine}{{2}{2}{Equation and reference solution}{equation.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.2}Two information protocols}{2}{subsection.2.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {3}Methods}{2}{section.3}\protected@file@percent }
+\newlabel{sec:methods}{{3}{2}{Methods}{section.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.1}Shared network and loss}{2}{subsection.3.1}\protected@file@percent }
+\citation{kingma2015}
+\citation{liu1989}
+\citation{sobol1967}
+\citation{wang2024causality}
+\citation{wu2023}
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces Exact density $|\psi |^2$ in the two protocols. The dashed line is the conditioning slice, the only solution data supplied. In reconstruction it contains the peak; in forecasting it contains only a weak bump.}}{3}{figure.caption.2}\protected@file@percent }
+\providecommand*\caption@xref[2]{\@setref\relax\@undefined{#1}}
+\newlabel{fig:tasks}{{1}{3}{Exact density $|\psi |^2$ in the two protocols. The dashed line is the conditioning slice, the only solution data supplied. In reconstruction it contains the peak; in forecasting it contains only a weak bump}{figure.caption.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}Representations}{3}{subsection.3.2}\protected@file@percent }
+\newlabel{eq:hard}{{4}{3}{Representations}{equation.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.3}Causal curriculum}{3}{subsection.3.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.4}Collocation strategies}{3}{subsection.3.4}\protected@file@percent }
+\citation{taha1984}
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces The six compared methods. Each row changes one ingredient relative to a neighbour, so that BF-Hard $\to $ Causal-BF $\to $ ECBF forms an ablation chain.}}{4}{table.caption.3}\protected@file@percent }
+\newlabel{tab:methods}{{1}{4}{The six compared methods. Each row changes one ingredient relative to a neighbour, so that BF-Hard $\to $ Causal-BF $\to $ ECBF forms an ablation chain}{table.caption.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.5}Classical reference solver}{4}{subsection.3.5}\protected@file@percent }
+\newlabel{sec:ssf}{{3.5}{4}{Classical reference solver}{subsection.3.5}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {4}Evaluation}{4}{section.4}\protected@file@percent }
+\newlabel{sec:eval}{{4}{4}{Evaluation}{section.4}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces Event-centred reconstruction ($t\in [0,2]$, peak supplied). Bold: best value before rounding. BF methods reproduce the peak exactly by construction \eqref  {eq:hard}. The last column is wall-clock time; it is not reliable for ranking (Section~\ref {sec:cost}).}}{5}{table.caption.4}\protected@file@percent }
+\newlabel{tab:recon}{{2}{5}{Event-centred reconstruction ($t\in [0,2]$, peak supplied). Bold: best value before rounding. BF methods reproduce the peak exactly by construction \eqref {eq:hard}. The last column is wall-clock time; it is not reliable for ranking (Section~\ref {sec:cost})}{table.caption.4}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces Pre-event forecast ($t\in [-2,0]$, only $t=-2$ supplied). The exact peak amplitude is $3$. Bold: best value before rounding.}}{5}{table.caption.6}\protected@file@percent }
+\newlabel{tab:fore}{{3}{5}{Pre-event forecast ($t\in [-2,0]$, only $t=-2$ supplied). The exact peak amplitude is $3$. Bold: best value before rounding}{table.caption.6}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {5}Results}{5}{section.5}\protected@file@percent }
+\newlabel{sec:results}{{5}{5}{Results}{section.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.1}Reconstruction: all methods succeed, BF methods clearly better}{5}{subsection.5.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Reconstruction. \emph  {Top:} predicted density fields. \emph  {Bottom:} absolute density error (log scale). The raw-representation methods let the peak decay too quickly, which leaves a large error column above $x=0$ for $t\gtrsim 0.5$.}}{6}{figure.caption.5}\protected@file@percent }
+\newlabel{fig:recon}{{2}{6}{Reconstruction. \emph {Top:} predicted density fields. \emph {Bottom:} absolute density error (log scale). The raw-representation methods let the peak decay too quickly, which leaves a large error column above $x=0$ for $t\gtrsim 0.5$}{figure.caption.5}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Forecast. \emph  {Top:} predicted density fields; the exact solution is in the top-left panel. \emph  {Bottom:} absolute density error on the same log scale as Figure~\ref {fig:recon}. Every method's largest error is the missing peak at $(0,0)$.}}{7}{figure.caption.7}\protected@file@percent }
+\newlabel{fig:fore}{{3}{7}{Forecast. \emph {Top:} predicted density fields; the exact solution is in the top-left panel. \emph {Bottom:} absolute density error on the same log scale as Figure~\ref {fig:recon}. Every method's largest error is the missing peak at $(0,0)$}{figure.caption.7}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces (a) Forecast density at the unseen event time $t=0$. (b) Forecast maximum amplitude over time; the dotted line is the rogue threshold $|\psi |=2$. (c) The same for reconstruction. In (b), the raw-representation curves never rise materially above their starting value. The BF curves grow, but too slowly, and remain below the threshold.}}{8}{figure.caption.8}\protected@file@percent }
+\newlabel{fig:profiles}{{4}{8}{(a) Forecast density at the unseen event time $t=0$. (b) Forecast maximum amplitude over time; the dotted line is the rogue threshold $|\psi |=2$. (c) The same for reconstruction. In (b), the raw-representation curves never rise materially above their starting value. The BF curves grow, but too slowly, and remain below the threshold}{figure.caption.8}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces Forecast event structure at $t^\ast =0$. Hole error $1.15$ means the minimum sits on the edge of the search interval, i.e.\ no hole formed. The ``far-field'' column is the RMS of $\rho _\theta -1$ for $|x|\ge 4.5$; because the exact solution itself scores $0.064$, this column is \emph  {not} an error and lower is not better.}}{8}{table.caption.9}\protected@file@percent }
+\newlabel{tab:struct}{{4}{8}{Forecast event structure at $t^\ast =0$. Hole error $1.15$ means the minimum sits on the edge of the search interval, i.e.\ no hole formed. The ``far-field'' column is the RMS of $\ra _\theta -1$ for $|x|\ge 4.5$; because the exact solution itself scores $0.064$, this column is \emph {not} an error and lower is not better}{table.caption.9}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.2}Forecast: no method produces the rogue wave}{8}{subsection.5.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.3}The information is sufficient: classical baseline}{8}{subsection.5.3}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces Change from reconstruction to forecast. A ratio below $1$ means the forecast \emph  {scores better}.}}{9}{table.caption.10}\protected@file@percent }
+\newlabel{tab:degr}{{5}{9}{Change from reconstruction to forecast. A ratio below $1$ means the forecast \emph {scores better}}{table.caption.10}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Key metrics in both protocols. Note the log scales in the first three panels.}}{9}{figure.caption.11}\protected@file@percent }
+\newlabel{fig:bars}{{5}{9}{Key metrics in both protocols. Note the log scales in the first three panels}{figure.caption.11}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.4}Global error hides the failure}{9}{subsection.5.4}\protected@file@percent }
+\newlabel{sec:global}{{5.4}{9}{Global error hides the failure}{subsection.5.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.5}Ablation: does the event-targeted sampler help?}{9}{subsection.5.5}\protected@file@percent }
+\newlabel{sec:ablation}{{5.5}{9}{Ablation: does the event-targeted sampler help?}{subsection.5.5}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {6}{\ignorespaces Final training PDE loss (mean squared residual on the last training batch, after L-BFGS), its square root, the independent residual RMS on held-out points, their ratio, and the lowest logged causal weight. Training losses of different samplers are measured on different point distributions and are not directly comparable; the independent RMS is.}}{10}{table.caption.12}\protected@file@percent }
+\newlabel{tab:train}{{6}{10}{Final training PDE loss (mean squared residual on the last training batch, after L-BFGS), its square root, the independent residual RMS on held-out points, their ratio, and the lowest logged causal weight. Training losses of different samplers are measured on different point distributions and are not directly comparable; the independent RMS is}{table.caption.12}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces Training PDE loss. Jumps at steps $500$, $1000$ and $1500$ are where the collocation set is redrawn and, for causal methods, where the time horizon is extended. The final point is after L-BFGS.}}{10}{figure.caption.13}\protected@file@percent }
+\newlabel{fig:loss}{{6}{10}{Training PDE loss. Jumps at steps $500$, $1000$ and $1500$ are where the collocation set is redrawn and, for causal methods, where the time horizon is extended. The final point is after L-BFGS}{figure.caption.13}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.6}Training diagnostics}{10}{subsection.5.6}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces Final collocation sets (the batch used for L-BFGS). $\bigstar $ marks the true event.}}{11}{figure.caption.14}\protected@file@percent }
+\newlabel{fig:points}{{7}{11}{Final collocation sets (the batch used for L-BFGS). $\bigstar $ marks the true event}{figure.caption.14}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.7}Where the samplers put their points}{11}{subsection.5.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.8}Cost}{11}{subsection.5.8}\protected@file@percent }
+\newlabel{sec:cost}{{5.8}{11}{Cost}{subsection.5.8}{}}
+\citation{rahaman2019}
+\citation{wang2024causality}
+\citation{krishnapriyan2021,wang2021gradient}
+\citation{wilcoxon1945}
+\@writefile{lof}{\contentsline {figure}{\numberline {8}{\ignorespaces Event-window error against wall-clock training time on a 4-thread CPU.}}{12}{figure.caption.15}\protected@file@percent }
+\newlabel{fig:cost}{{8}{12}{Event-window error against wall-clock training time on a 4-thread CPU}{figure.caption.15}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {6}Discussion}{12}{section.6}\protected@file@percent }
+\newlabel{sec:discussion}{{6}{12}{Discussion}{section.6}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {7}Limitations and threats to validity}{12}{section.7}\protected@file@percent }
+\newlabel{sec:limits}{{7}{12}{Limitations and threats to validity}{section.7}{}}
+\bibcite{kharif2003}{{1}{}{{}}{{}}}
+\bibcite{akhmediev2009}{{2}{}{{}}{{}}}
+\@writefile{toc}{\contentsline {section}{\numberline {8}Conclusion}{13}{section.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Next steps.}{13}{section*.16}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Reproducibility.}{13}{section*.17}\protected@file@percent }
+\bibcite{peregrine1983}{{3}{}{{}}{{}}}
+\bibcite{kibler2010}{{4}{}{{}}{{}}}
+\bibcite{chabchoub2011}{{5}{}{{}}{{}}}
+\bibcite{benjaminfeir1967}{{6}{}{{}}{{}}}
+\bibcite{raissi2019}{{7}{}{{}}{{}}}
+\bibcite{lu2021deepxde}{{8}{}{{}}{{}}}
+\bibcite{pu2021}{{9}{}{{}}{{}}}
+\bibcite{tancik2020}{{10}{}{{}}{{}}}
+\bibcite{kingma2015}{{11}{}{{}}{{}}}
+\bibcite{liu1989}{{12}{}{{}}{{}}}
+\bibcite{sobol1967}{{13}{}{{}}{{}}}
+\bibcite{wang2024causality}{{14}{}{{}}{{}}}
+\bibcite{wu2023}{{15}{}{{}}{{}}}
+\bibcite{taha1984}{{16}{}{{}}{{}}}
+\bibcite{rahaman2019}{{17}{}{{}}{{}}}
+\bibcite{krishnapriyan2021}{{18}{}{{}}{{}}}
+\bibcite{wang2021gradient}{{19}{}{{}}{{}}}
+\bibcite{wilcoxon1945}{{20}{}{{}}{{}}}
+\providecommand\NAT@force@numbers{}\NAT@force@numbers
+\gdef \@abspage@last{14}

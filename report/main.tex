@@ -1,0 +1,676 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.4cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\captionsetup{font=small,labelfont=bf}
+\graphicspath{{figures/}}
+\newcommand{\psit}{\psi_\theta}
+\newcommand{\ra}{\rho}
+\makeatletter\newcommand\tabinput[1]{\@@input #1 }\makeatother
+
+\title{\textbf{Reconstruction Is Not Forecasting:}\\[2pt]
+\large An Event-Centred Pilot Benchmark of Physics-Informed Neural Networks\\ for the Peregrine Rogue Wave}
+
+% Replace with your own name and affiliation.
+\author{Ehsan Pichka, Mohsen Peykanro\\}
+\date{November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Physics-informed neural networks (PINNs) are often reported to ``solve'' rogue-wave dynamics of the
+nonlinear Schr\"odinger equation (NLS). In most such demonstrations the network is conditioned on a
+time slice that already contains the extreme event, so the task is reconstruction rather than
+prediction. We separate the two with a controlled benchmark on the first-order Peregrine solution:
+an \emph{event-centred reconstruction} task, in which the peak is supplied at $t=0$, and a
+\emph{pre-event forecast} task of equal length, in which only the weak state at $t=-2$ is supplied.
+Six PINN variants with matched architecture and budget are compared: uniform, residual-adaptive
+(RAD) and gradient-weighted (GRAVIS-style) sampling on a raw representation, and three
+background-factored variants with exact conditioning, one of which adds a causal curriculum and one
+of which (ECBF-PINN, our candidate) further adds an event-targeted sampler. In a single-seed pilot
+run, every method reconstructs the peak (amplitude $2.98$--$3.00$ against the exact $3$), but no method
+forecasts it. Raw-representation PINNs reach a peak amplitude of $1.21$--$1.22$, essentially the initial
+maximum of $1.21$. Background-factored PINNs reach $1.83$--$1.98$. The rogue-wave region $|\psi|>2$ is
+missed entirely by all six methods (intersection-over-union $=0$), and the event-window density
+error rises from $0.06$--$0.23$ to $0.54$--$0.80$. A split-step Fourier solver started from the
+same information reaches $3.008$ with an event-window error of $0.010$. The failure is therefore one
+of PINN training, not of missing information. The event-targeted sampler gave no measurable
+benefit over the same model without it. Global relative $L_2$ error is misleading here: for the three
+raw-representation PINNs it is \emph{lower} in the forecast task than in reconstruction, although they
+miss the event completely. These results come from one random seed at a reduced training budget and
+should be read as a pilot study, not as established findings.
+\end{abstract}
+
+% ---------------------------------------------------------------------------
+\section{Introduction}
+
+Rogue waves are localised, short-lived waves of anomalously large amplitude
+\cite{kharif2003,akhmediev2009}. In the focusing NLS, the Peregrine solution \cite{peregrine1983}
+is the prototypical model of such an event: a perturbation of a uniform background that grows
+from almost nothing to three times the background amplitude and then decays. It has been observed in
+optical fibres \cite{kibler2010} and in water-wave tanks \cite{chabchoub2011}.
+
+PINNs \cite{raissi2019,lu2021deepxde} fit a neural network to a partial differential equation (PDE) by
+penalising its residual at collocation points, together with initial, boundary or observational data.
+Several studies report that PINNs recover soliton, breather and rogue-wave solutions of the NLS
+\cite{pu2021}. In those set-ups the network is typically given data at a time when the localised
+structure is already visible, or boundary data from the exact solution. The question a forecaster
+cares about is different: \emph{given only the state before the event, does the model produce the
+event?}
+
+This report makes that distinction operational. Its contributions are modest and stated precisely:
+\begin{enumerate}
+  \item A pair of information protocols of equal duration on the same spatial domain. They differ only
+        in whether the conditioning slice contains the peak. Boundary data are the uniform background,
+        so no information about the event leaks in through the boundaries (Section~\ref{sec:problem}).
+  \item A matched comparison of six PINN variants and an event-centred evaluation, including a check
+        that catches a ``slowly growing'' prediction which would otherwise score perfect peak timing
+        (Section~\ref{sec:eval}).
+  \item A classical split-step Fourier baseline, which shows that the forecast information is sufficient
+        (Section~\ref{sec:ssf}).
+  \item A transparent account of what did \emph{not} work, including our own candidate method
+        (Sections~\ref{sec:ablation} and \ref{sec:limits}).
+\end{enumerate}
+
+\paragraph{Scope.} All quantitative results come from one random seed (1234), a reduced
+(``DEMO'') training budget and a single analytical test case. Section~\ref{sec:limits} lists what
+would be needed before any claim could be generalised.
+
+% ---------------------------------------------------------------------------
+\section{Problem set-up}\label{sec:problem}
+
+\subsection{Equation and reference solution}
+We consider the normalised focusing NLS
+\begin{equation}
+  i\psi_t + \tfrac12 \psi_{xx} + |\psi|^2\psi = 0, \qquad x\in[-6,6],
+  \label{eq:nls}
+\end{equation}
+and its first-order Peregrine solution
+\begin{equation}
+  \psi(x,t) = \left[1 - \frac{4+8it}{1+4x^2+4t^2}\right] e^{it}.
+  \label{eq:peregrine}
+\end{equation}
+The background has unit amplitude. The maximum, $|\psi|=3$ (density $\ra=|\psi|^2=9$), occurs at
+$(x,t)=(0,0)$. At $t=0$ the density has two zeros at $x=\pm\sqrt3/2$. At $t=-2$ the maximum amplitude is
+only $1.213$ ($\ra=1.47$). The amplitude first exceeds the conventional rogue threshold $|\psi|=2$ at
+$t\approx-0.645$.
+
+The background $e^{it}$ is modulationally unstable \cite{benjaminfeir1967}. Linearising
+\eqref{eq:nls} about it shows that a perturbation with wavenumber $k$ grows at rate
+$\sigma(k)=\tfrac{|k|}{2}\sqrt{4-k^2}$ for $|k|<2$, with a maximum of $\sigma=1$ at $k=\sqrt2$. Over a
+window of length $2$, perturbations can therefore be amplified by up to $e^{2}\approx7.4$. We return to
+this point in Section~\ref{sec:discussion}.
+
+\subsection{Two information protocols}
+Both protocols use the same domain, an interval of length $2$, and the same boundary data. The
+boundary data are the background $e^{it}$ at $x=\pm6$, not the exact Peregrine tails, which would leak
+information about the event.
+
+\begin{itemize}
+  \item \textbf{Event-centred reconstruction}, $t\in[0,2]$. The exact solution is supplied on the slice
+        $t=0$, which \emph{contains} the peak. The model must predict the decay.
+  \item \textbf{Pre-event forecast}, $t\in[-2,0]$. The exact solution is supplied only on $t=-2$. The
+        model must produce the unseen peak at the final time $t=0$.
+\end{itemize}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.85\textwidth]{fig01_tasks.png}
+  \caption{Exact density $|\psi|^2$ in the two protocols. The dashed line is the conditioning slice,
+           the only solution data supplied. In reconstruction it contains the peak; in forecasting it
+           contains only a weak bump.}
+  \label{fig:tasks}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Methods}\label{sec:methods}
+
+\subsection{Shared network and loss}
+All methods use the same multilayer perceptron with four hidden layers of width $64$ and $\tanh$
+activations. Its inputs are the coordinates rescaled to $[-1,1]^2$, augmented with fixed Fourier
+features $\sin(\pi f y)$ and $\cos(\pi f y)$ for $f\in\{1,2,4\}$ \cite{tancik2020}. The network outputs
+two real channels. Computation is in double precision. The training objective is
+\begin{equation}
+  \mathcal L = \mathcal L_{\text{PDE}} + 50\,\mathcal L_{\text{cond}} + 10\,\mathcal L_{\text{bc}},
+\end{equation}
+where $\mathcal L_{\text{PDE}}$ is the mean squared residual of \eqref{eq:nls} at the collocation
+points, $\mathcal L_{\text{cond}}$ is the mean squared mismatch on $128$ points of the conditioning slice,
+and $\mathcal L_{\text{bc}}$ is the mismatch on $2\times128$ boundary points. Training uses $4$ stages of
+$500$ Adam steps \cite{kingma2015} with learning rate $8\times10^{-4}$ and gradient clipping at norm
+$100$, followed by up to $75$ L-BFGS iterations \cite{liu1989} over the full time window without causal
+weighting. The collocation set ($512$ points) is
+redrawn at the start of each stage. Stage~0 always uses uniform scrambled Sobol' points \cite{sobol1967};
+the method-specific sampler is used from stage~1 onward.
+
+\subsection{Representations}
+\textbf{Raw.} The network outputs $(\operatorname{Re}\psi,\operatorname{Im}\psi)$ directly, and the
+conditioning slice is a soft penalty.
+
+\textbf{Background-factored (BF).} We write $\psit=e^{it}(1+w_\theta)$, so the network only has to
+represent the departure from the background. The conditioning slice at $t=t_c$ is enforced exactly by
+\begin{equation}
+  w_\theta(x,t) = w_{\text{data}}(x,t_c) + \frac{t-t_c}{t_{\max}-t_{\min}}\,N_\theta(x,t).
+  \label{eq:hard}
+\end{equation}
+Equation~\eqref{eq:hard} uses only the supplied slice. A consequence matters for the analysis: in
+reconstruction the slice \emph{is} the peak, so BF models reproduce the peak value exactly by
+construction.
+
+\subsection{Causal curriculum}
+For the causal variants, the upper time limit of the collocation set grows linearly over the
+four stages. The PDE loss is additionally split into $6$ temporal bins with losses $\ell_k$, which are
+weighted by $\exp\!\big(-2\sum_{j<k}\ell_j\big)$ (with the weights held fixed when computing
+gradients), following \cite{wang2024causality}.
+
+\subsection{Collocation strategies}
+\begin{itemize}
+  \item \textbf{Uniform}: a fresh Sobol' set at each stage.
+  \item \textbf{RAD} \cite{wu2023}: points drawn from a pool of $2048$ with probability proportional to
+        $|r|^2 + 1/|\Omega|$, where $r$ is the PDE residual.
+  \item \textbf{GRAVIS-style}: the score is the residual magnitude multiplied by the norm of the gradient
+        of the pointwise residual loss with respect to the output-layer parameters. A Gaussian mixture
+        ($4$ components) is fitted to the tempered scores (temperature $2$) and sampled inside the domain,
+        mixed with $30\%$ uniform points. The loss is corrected with clipped, self-normalised
+        inverse-proposal weights.\footnote{This is our own implementation of the scheme labelled
+        ``GRAVIS'' in our code. We have not verified it against an original reference implementation,
+        and its results should be read as those of this specific variant.}
+  \item \textbf{Event-targeted} (ECBF only): $60\%$ of points are drawn from the pool with probability
+        proportional to $0.05 + 0.5\,R(|r|) + 0.2\,R(|\ra-1|) + 0.3\,R(|\ra_{xx}|)$. Here $R(\cdot)$ is
+        the rank of each quantity rescaled to $[0,1]$, and $\ra$ is the density of the \emph{current}
+        prediction. The remaining $40\%$ are uniform. The score uses no solution labels.
+\end{itemize}
+
+\begin{table}[t]
+  \centering\small
+  \caption{The six compared methods. Each row changes one ingredient relative to a neighbour, so that
+           BF-Hard $\to$ Causal-BF $\to$ ECBF forms an ablation chain.}
+  \label{tab:methods}
+  \begin{tabular}{llll}
+    \toprule
+    Method & Representation & Causal curriculum & Collocation \\
+    \midrule
+    Vanilla-PINN   & raw, soft condition   & no  & uniform \\
+    RAD-PINN       & raw, soft condition   & no  & RAD \\
+    GRAVIS-PINN    & raw, soft condition   & no  & GRAVIS-style \\
+    BF-Hard-PINN   & factored, exact slice & no  & uniform \\
+    Causal-BF-PINN & factored, exact slice & yes & uniform \\
+    ECBF-PINN      & factored, exact slice & yes & event-targeted \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Classical reference solver}\label{sec:ssf}
+To test whether the forecast information is sufficient in principle, we integrate \eqref{eq:nls} from
+$t=-2$ to $t=0$ with a second-order Strang split-step Fourier method \cite{taha1984}. It uses a
+periodic domain $[-100,100]$ with $8000$ modes and $4800$ time steps. Two initial conditions are used:
+(a) the exact Peregrine profile on the whole domain, and (b) the exact profile only on $|x|\le6$ with
+the background $e^{-2i}$ outside. Case~(b) uses the same information as the PINNs. The solution is
+evaluated on exactly the same grid and metrics as the PINNs.
+
+% ---------------------------------------------------------------------------
+\section{Evaluation}\label{sec:eval}
+
+All metrics are computed on a uniform $241\times121$ grid over each protocol's domain. For a quantity
+$q$ with prediction $q_\theta$, the relative $L_2$ error is
+$\|q_\theta-q\|_2/\|q\|_2$ over grid points. A value of $0$ means a perfect prediction, and $1$ means
+the prediction is no better than predicting $q_\theta\equiv0$. The metrics are:
+\begin{itemize}
+  \item \textbf{Global}: relative $L_2$ error of $\psi$ (sensitive to phase) and of the density $\ra$.
+  \item \textbf{Event window}: relative $L_2$ error of $\ra$ restricted to $|x|\le1.5$ and $|t-t^\ast|\le0.5$,
+        where $t^\ast=0$ is the time of the true peak.
+  \item \textbf{Peak}: the maximum $|\psit|$ on the grid, and $|\psit|$ \emph{at the true event point}
+        $(0,0)$. The latter is needed because in the forecast task the true peak lies on the last time
+        slice. Any prediction that grows monotonically, however slowly, therefore has its maximum at
+        the ``right'' time and scores zero peak-time error.
+  \item \textbf{Exceedance}: intersection-over-union (IoU) of the sets $\{|\psit|>2\}$ and $\{|\psi|>2\}$.
+  \item \textbf{Structure at $t^\ast$}: the full width at half excess of $\ra$, the positions of the two
+        density minima (searched in $[-2,0)$ and $(0,2]$), and the maximum over $t$ of the error in excess
+        mass $\int(\ra-1)\,dx$.
+  \item \textbf{Residual}: the root mean square (RMS) PDE residual on $4096$ independent Sobol' points
+        that are never used in training.
+\end{itemize}
+Two metrics are degenerate by design and are reported only for completeness. The peak location
+$x^\ast=0$ is fixed by the symmetry of the problem. All structure metrics are trivial in
+reconstruction because $t^\ast$ coincides with the conditioning slice.
+
+% ---------------------------------------------------------------------------
+\section{Results}\label{sec:results}
+
+\subsection{Reconstruction: all methods succeed, BF methods clearly better}
+
+\begin{table}[t]
+  \centering\small
+  \caption{Event-centred reconstruction ($t\in[0,2]$, peak supplied). Bold: best value before rounding.
+           BF methods reproduce the peak exactly by construction \eqref{eq:hard}. The last column is
+           wall-clock time; it is not reliable for ranking (Section~\ref{sec:cost}).}
+  \label{tab:recon}
+  \begin{tabular}{lcccccccc}
+    \toprule
+     & \multicolumn{3}{c}{relative $L_2$} & \multicolumn{2}{c}{amplitude} & & residual & time \\
+    \cmidrule(lr){2-4}\cmidrule(lr){5-6}
+    Method & $\psi$ & $\ra$ & event $\ra$ & peak & at $(0,0)$ & IoU & RMS & (s) \\
+    \midrule
+    \tabinput{tables/tab_recon.tex}
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\textwidth]{fig02_reconstruction_fields.png}
+  \includegraphics[width=\textwidth]{fig04_reconstruction_errors.png}
+  \caption{Reconstruction. \emph{Top:} predicted density fields. \emph{Bottom:} absolute density error
+           (log scale). The raw-representation methods let the peak decay too quickly, which leaves a
+           large error column above $x=0$ for $t\gtrsim0.5$.}
+  \label{fig:recon}
+\end{figure}
+
+Table~\ref{tab:recon} and Figure~\ref{fig:recon} show that all six methods recover the event when it is
+supplied. Peak amplitudes lie between $2.977$ and $3.000$. The background-factored methods are
+clearly more accurate around the event: their event-window density error is $0.060$--$0.084$ against
+$0.176$--$0.231$, and their exceedance IoU is $0.88$--$0.92$ against $0.54$--$0.64$. The
+raw-representation models decay too fast (Figure~\ref{fig:profiles}c): by $t\approx1$ their maximum
+amplitude has fallen to about $1.05$--$1.3$, against an exact value of $1.61$.
+
+The small peak error of the raw models ($0.5$--$0.8\%$) comes from conditioning by a soft penalty:
+their condition RMS error is $0.004$--$0.006$, while BF models are exact. Global $\psi$-errors are
+large for every method (at least $0.154$), much larger than the corresponding amplitude errors
+($0.030$ for BF-Hard). This indicates that phase drift dominates the global $\psi$ error even in the
+easy task.
+
+The two residual-adaptive samplers (RAD, GRAVIS-style) did \emph{not} improve on uniform sampling for
+the raw representation. Their event-window errors ($0.191$ and $0.231$) are worse than Vanilla's
+($0.176$).
+
+\subsection{Forecast: no method produces the rogue wave}
+
+\begin{table}[t]
+  \centering\small
+  \caption{Pre-event forecast ($t\in[-2,0]$, only $t=-2$ supplied). The exact peak amplitude is $3$.
+           Bold: best value before rounding.}
+  \label{tab:fore}
+  \begin{tabular}{lcccccccc}
+    \toprule
+     & \multicolumn{3}{c}{relative $L_2$} & \multicolumn{2}{c}{amplitude} & & residual & time \\
+    \cmidrule(lr){2-4}\cmidrule(lr){5-6}
+    Method & $\psi$ & $\ra$ & event $\ra$ & peak & at $(0,0)$ & IoU & RMS & (s) \\
+    \midrule
+    \tabinput{tables/tab_fore.tex}
+    \midrule
+    \multicolumn{9}{p{0.92\linewidth}}{\emph{Split-step Fourier, same information (case b):} peak $3.008$;
+       event-window $\ra$ error $0.0097$; global $\ra$ error $0.029$; IoU $0.987$.}\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\textwidth]{fig03_forecast_fields.png}
+  \includegraphics[width=\textwidth]{fig05_forecast_errors.png}
+  \caption{Forecast. \emph{Top:} predicted density fields; the exact solution is in the top-left panel.
+           \emph{Bottom:} absolute density error on the same log scale as Figure~\ref{fig:recon}. Every
+           method's largest error is the missing peak at $(0,0)$.}
+  \label{fig:fore}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig06_peak_profiles.png}
+  \caption{(a) Forecast density at the unseen event time $t=0$. (b) Forecast maximum amplitude over time;
+           the dotted line is the rogue threshold $|\psi|=2$. (c) The same for reconstruction. In (b), the
+           raw-representation curves never rise materially above their starting value. The BF curves grow,
+           but too slowly, and remain below the threshold.}
+  \label{fig:profiles}
+\end{figure}
+
+When the peak must be predicted (Table~\ref{tab:fore}, Figures~\ref{fig:fore} and \ref{fig:profiles}),
+all six methods fail at the event-level task.
+
+\begin{itemize}
+  \item \textbf{Raw representations do not grow.} Vanilla, RAD and GRAVIS-style reach maximum amplitudes
+        of $1.217$, $1.208$ and $1.211$, which is the initial maximum ($1.213$) to within $0.005$. RAD
+        and GRAVIS-style attain their maximum near the \emph{start} of the window (peak-time errors $1.98$
+        and $1.70$; Table~\ref{tab:struct}). Vanilla's zero peak-time error is the artefact described in
+        Section~\ref{sec:eval}: its amplitude at $(0,0)$ is $1.217$.
+  \item \textbf{BF representations grow, but not enough.} BF-Hard, Causal-BF and ECBF reach $1.83$,
+        $1.98$ and $1.92$ at $(0,0)$, i.e.\ $61$--$66\%$ of the true amplitude and $37$--$43\%$ of the
+        true density. The predicted peaks are about twice as wide as the true one, and the density minima
+        are shallow and displaced to about $\pm1.4$--$1.6$ instead of $\pm0.87$ (Figure~\ref{fig:profiles}a,
+        Table~\ref{tab:struct}).
+  \item \textbf{No method enters the rogue regime.} The exceedance IoU is exactly $0$ for all six methods.
+        No grid point in any forecast exceeds $|\psit|=2$.
+\end{itemize}
+
+\begin{table}[t]
+  \centering\small
+  \caption{Forecast event structure at $t^\ast=0$. Hole error $1.15$ means the minimum sits on the edge of
+           the search interval, i.e.\ no hole formed. The ``far-field'' column is the RMS of $\ra_\theta-1$ for
+           $|x|\ge4.5$; because the exact solution itself scores $0.064$, this column is \emph{not} an error
+           and lower is not better.}
+  \label{tab:struct}
+  \begin{tabular}{lcccccc}
+    \toprule
+    Method & \shortstack{peak-time\\error} & \shortstack{width\\rel.\ error} & \shortstack{left hole\\error} & \shortstack{right hole\\error} & \shortstack{far\\field} & \shortstack{excess-mass\\error} \\
+    \midrule
+    \tabinput{tables/tab_struct.tex}
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{The information is sufficient: classical baseline}
+The split-step solver started from the exact profile (case a) reproduces the Peregrine solution to
+within $5\times10^{-7}$ relative event-window error. Started from the PINNs' information only
+(case b), it reaches a peak of $3.008$ with an event-window error of $0.0097$ and IoU $0.987$. This is
+$56$--$83$ times smaller than the PINN event-window errors. The data given to the PINNs are therefore
+sufficient to forecast the event, and the failure lies in PINN training rather than in the information
+available. The comparison is not fully like-for-like: the solver advances in time explicitly and uses
+a larger periodic domain. It does show that the forecast problem as posed is not
+information-limited.
+
+\subsection{Global error hides the failure}\label{sec:global}
+
+\begin{table}[t]
+  \centering\small
+  \caption{Change from reconstruction to forecast. A ratio below $1$ means the forecast \emph{scores better}.}
+  \label{tab:degr}
+  \begin{tabular}{lcccccc}
+    \toprule
+     & \multicolumn{3}{c}{global relative $L_2(\psi)$} & \multicolumn{3}{c}{event-window relative $L_2(\ra)$} \\
+    \cmidrule(lr){2-4}\cmidrule(lr){5-7}
+    Method & recon. & forecast & ratio & recon. & forecast & ratio \\
+    \midrule
+    \tabinput{tables/tab_degr.tex}
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig10_metric_comparison.png}
+  \caption{Key metrics in both protocols. Note the log scales in the first three panels.}
+  \label{fig:bars}
+\end{figure}
+
+Table~\ref{tab:degr} gives the most important methodological result. For the three
+raw-representation PINNs, global relative $L_2(\psi)$ is \emph{lower} in the forecast task than in
+reconstruction (ratios $0.76$--$0.92$), even though these models do not forecast the event at all. The
+reason is simple: the domain is mostly background, a near-background prediction is close to correct
+almost everywhere, and the event occupies a small part of the space--time domain. The event-window error
+reverses the picture, rising by factors of $3.5$ to $9.0$ for every method.
+
+The larger ratios of the BF methods ($7.2$--$9.0$) do not mean they forecast worse. Their absolute
+forecast errors are the lowest of all methods. The ratios are large because their reconstruction errors
+are small. Comparisons based only on global $L_2$, or only on degradation ratios, would mislead in
+opposite directions here.
+
+\subsection{Ablation: does the event-targeted sampler help?}\label{sec:ablation}
+Causal-BF and ECBF are identical up to step $500$: stage~0 is uniform for both, and their loss histories
+agree exactly there. They differ only in the collocation strategy from stage~1 onward, so this is a
+clean single-factor comparison. In this run:
+\begin{itemize}
+  \item Causal-BF is slightly better on the primary metrics: event-window error $0.543$ vs.\ $0.551$, and
+        amplitude at $(0,0)$ $1.976$ vs.\ $1.916$. It also has a lower independent residual RMS
+        ($0.071$ vs.\ $0.098$).
+  \item ECBF is slightly better on secondary structure: hole positions ($0.55$ vs.\ $0.60$--$0.65$) and
+        excess-mass error ($0.539$ vs.\ $0.561$).
+  \item ECBF's wall-clock time was about $10\%$ higher ($186$ vs.\ $169$\,s).
+\end{itemize}
+The differences in either direction are small, and with one seed we cannot tell them apart from
+run-to-run variation. \textbf{We therefore find no evidence that the event-targeted sampler improves
+forecasting.} The gain of the BF family over raw PINNs comes from the factored representation with
+exact conditioning; the causal curriculum adds a further small improvement in this run (BF-Hard
+$\to$ Causal-BF: event-window error $0.597\to0.543$).
+
+\subsection{Training diagnostics}
+
+\begin{table}[t]
+  \centering\small
+  \caption{Final training PDE loss (mean squared residual on the last training batch, after L-BFGS),
+           its square root, the independent residual RMS on held-out points, their ratio, and the lowest
+           logged causal weight. Training losses of different samplers are measured on different point
+           distributions and are not directly comparable; the independent RMS is.}
+  \label{tab:train}
+  \begin{tabular}{llccccc}
+    \toprule
+    Protocol & Method & train MSE & $\sqrt{\text{train MSE}}$ & indep.\ RMS & ratio & min.\ causal weight \\
+    \midrule
+    \tabinput{tables/tab_train.tex}
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig09_loss_histories.png}
+  \caption{Training PDE loss. Jumps at steps $500$, $1000$ and $1500$ are where the collocation set is
+           redrawn and, for causal methods, where the time horizon is extended. The final point is after
+           L-BFGS.}
+  \label{fig:loss}
+\end{figure}
+
+Three observations follow from Table~\ref{tab:train} and Figure~\ref{fig:loss}.
+
+\emph{Low loss did not mean a correct forecast.} The forecast training losses ($2.4\times10^{-3}$ to
+$7.8\times10^{-3}$) are no higher than in reconstruction ($2.1\times10^{-3}$ to $1.4\times10^{-2}$), and the
+independent residuals are \emph{lower} in forecast for every method. Yet the forecasts are far worse.
+The optimiser found fields that satisfy \eqref{eq:nls} approximately without containing the event. ECBF
+had the lowest final training loss in both protocols but not the best accuracy in either.
+
+\emph{The causal weights were rarely restrictive in forecasting.} In reconstruction the minimum causal
+weight fell below $10^{-6}$ for roughly the first $100$ steps and to about $10^{-15}$--$10^{-10}$ at the
+start of stages~1 and~2: later times were strongly held back until earlier ones fitted. In forecasting,
+the lowest logged weight was $0.15$ (at the very first step), and it exceeded $0.77$ within $20$ steps of
+every stage start. All temporal bins already looked well fitted. The curriculum had little to correct
+because the model was not failing visibly on the residual. It was satisfying the residual with the wrong
+solution.
+
+\emph{Adaptive sampling widens the train/held-out residual gap.} In the forecast runs, the ratio of
+independent to training residual is $1.2$--$1.3$ for the three uniformly sampled methods (Vanilla,
+BF-Hard, Causal-BF) but $1.7$--$2.0$ for RAD, GRAVIS-style and ECBF. In reconstruction the same ordering
+holds less cleanly ($2.0$--$2.6$ against $2.5$--$3.4$). This is consistent with the adaptive samplers fitting the residual well on
+their chosen points at some cost elsewhere. The training losses of adaptive samplers are measured on
+different point sets, so this comparison is indicative only.
+
+\subsection{Where the samplers put their points}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.92\textwidth]{fig07_collocation_points.png}
+  \caption{Final collocation sets (the batch used for L-BFGS). $\bigstar$ marks the true event.}
+  \label{fig:points}
+\end{figure}
+
+Figure~\ref{fig:points} shows the final collocation sets. In reconstruction, RAD concentrates points in a
+band around $x\approx0$, $t\in[0.1,0.6]$, where the peak decays. In forecasting, RAD concentrates around
+$(0,-1.5)$ and GRAVIS-style near $t=-2$. Both concentrate where \emph{their own} residual is largest,
+which is not where the missing event is. ECBF's set looks close to uniform in both protocols (a visual
+judgement, which we did not quantify). Two properties of the event score may explain this. It is
+rank-normalised and has a floor, which flattens the sampling density; and $60\%$ adaptive points still
+leaves a large uniform component. More fundamentally, its departure and curvature terms are computed from
+the model's \emph{current} prediction, so they cannot point to an event the model has not yet produced.
+
+\subsection{Cost}\label{sec:cost}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.9\textwidth]{fig08_cost_accuracy.png}
+  \caption{Event-window error against wall-clock training time on a 4-thread CPU.}
+  \label{fig:cost}
+\end{figure}
+
+Training times ranged from $99$ to $201$\,s per run (Figure~\ref{fig:cost}). They are not reliable for
+ranking methods. BF-Hard took $201$\,s in reconstruction and $118$\,s in forecasting, despite the same
+architecture, point budget and number of Adam steps. Differences in L-BFGS termination and machine load
+could both contribute. We draw no conclusion about computational efficiency from these numbers.
+
+% ---------------------------------------------------------------------------
+\section{Discussion}\label{sec:discussion}
+
+The central finding is that, in this set-up, \emph{PINN accuracy on reconstruction says little about
+forecasting ability}. The same networks, trained with the same budget, go from accurate to qualitatively
+wrong when the peak is removed from the conditioning data. The split-step baseline shows the event is
+predictable from those data.
+
+We do not have a tested explanation. Several hypotheses are consistent with the observations and could
+be tested directly:
+\begin{enumerate}
+  \item \textbf{The residual loss is a weak constraint on growth.} A field with residual RMS of about
+        $0.07$--$0.10$ is not a solution of \eqref{eq:nls}. Because the background is modulationally
+        unstable (growth up to $e^{2}\approx7.4$ over the window), small residuals spread over the
+        domain may correspond to large differences in the final state. Under this hypothesis, driving the
+        residual much lower, for example with the larger ``PAPER'' budget, should improve the forecast
+        peak. If it does not, the hypothesis is weakened.
+  \item \textbf{A bias towards smooth, low-amplitude functions.} Neural networks fit low-frequency
+        components first \cite{rahaman2019}. The near-background solution is the ``simple'' fit consistent
+        with the initial slice. The BF representation removes the background explicitly, which may
+        explain why it helps.
+  \item \textbf{Label-free targeting cannot find what has not been predicted.} Indicators computed from the
+        model's own output (residual, departure from background, curvature) highlight where the model is
+        already active. They cannot direct effort to an event the model has not yet started to form. This
+        applies to the ECBF score and, in a different form, to RAD and GRAVIS-style sampling.
+  \item \textbf{The causal curriculum needs a failure signal.} Causal weighting
+        \cite{wang2024causality} slows learning of later times while earlier residuals are large. Here
+        earlier residuals were small throughout, so the mechanism was largely inactive.
+\end{enumerate}
+
+These are consistent with known PINN failure modes \cite{krishnapriyan2021,wang2021gradient}, but we
+stress that this report does not establish any of them.
+
+% ---------------------------------------------------------------------------
+\section{Limitations and threats to validity}\label{sec:limits}
+
+\begin{itemize}
+  \item \textbf{One seed.} Every number comes from seed $1234$. Differences of a few per cent, including
+        all of the ECBF vs.\ Causal-BF comparison, may not survive repetition. At least five matched
+        seeds with paired tests (e.g.\ Wilcoxon \cite{wilcoxon1945}) are required.
+  \item \textbf{Reduced budget.} The DEMO setting uses $2000$ Adam steps, $512$ collocation points and a
+        $4\times64$ network. Larger budgets could change the absolute numbers and possibly the ranking.
+  \item \textbf{One test case.} A single, symmetric, analytically known event at a known location and
+        time. Peak location is fixed by symmetry. Unknown event position and time, higher-order rogue
+        waves, noisy or sparse observations, and non-analytical initial data were not tested.
+  \item \textbf{One forecast horizon.} Only a lead time of $2$ was tested. Shorter horizons are presumably
+        easier, but the dependence on horizon is unknown.
+  \item \textbf{No per-method tuning.} All methods share hyperparameters (loss weights $50$ and $10$,
+        learning rate, sampler settings). This is fair in the sense of a matched comparison, but some
+        methods might perform better with their own settings.
+  \item \textbf{Reproduction fidelity.} The GRAVIS-style sampler is our own implementation and has not
+        been checked against a reference implementation.
+  \item \textbf{Timing.} Wall-clock times are noisy (Section~\ref{sec:cost}) and come from a single CPU
+        machine.
+  \item \textbf{Metric design.} The ``far-field'' metric of our code measures deviation from the background,
+        not from the exact solution, and should be replaced by a true error. Peak-time error is degenerate
+        in the forecast protocol, which is why we also report the amplitude at the true event point.
+  \item \textbf{Baseline asymmetry.} The split-step solver steps forward in time and uses a larger periodic
+        domain, which a PINN does not. It shows that the problem is not information-limited, not that
+        PINNs should match a time-stepping solver.
+\end{itemize}
+
+% ---------------------------------------------------------------------------
+\section{Conclusion}
+
+In this single-seed pilot study, all six PINN variants reconstructed a Peregrine rogue wave when its
+peak was supplied, and none forecast it from the pre-event state. This holds even though a classical
+solver forecasts it accurately from the same information. Background factorisation with exact
+conditioning was the most useful ingredient: it raised the forecast amplitude from about $1.2$ to
+about $1.9$, out of $3$. The event-targeted sampler we proposed gave no measurable benefit. Global
+$L_2$ error made the methods that missed the event entirely look \emph{better} at forecasting than at
+reconstruction.
+
+The practical recommendation is methodological. PINN studies of extreme events should report a forecast
+protocol in which the event is absent from the conditioning data, together with event-level metrics.
+Reconstruction accuracy should not be presented as evidence of predictive capability.
+
+\paragraph{Next steps.} (i) Five or more seeds with paired tests; (ii) the full training budget; (iii) a
+sweep over forecast horizons $T\in\{0.5,1,1.5,2\}$; (iv) translated events with unknown location and time;
+(v) second-order rogue waves; (vi) noisy and sparse pre-event data; (vii) direct tests of the hypotheses
+in Section~\ref{sec:discussion}, in particular whether lowering the residual improves the forecast peak.
+
+\paragraph{Reproducibility.} The benchmark notebook, metric files, training histories and the
+split-step baseline script (\texttt{ssf\_eval.py}) accompany this report. The tables in this report are
+generated directly from those files by \texttt{make\_tables.py}.
+
+% ---------------------------------------------------------------------------
+\begin{thebibliography}{99}\small
+
+\bibitem{kharif2003} C.~Kharif and E.~Pelinovsky. Physical mechanisms of the rogue wave phenomenon.
+\emph{European Journal of Mechanics B/Fluids}, 22(6):603--634, 2003.
+
+\bibitem{akhmediev2009} N.~Akhmediev, A.~Ankiewicz, and M.~Taki. Waves that appear from nowhere and
+disappear without a trace. \emph{Physics Letters A}, 373(6):675--678, 2009.
+
+\bibitem{peregrine1983} D.~H. Peregrine. Water waves, nonlinear Schr\"odinger equations and their solutions.
+\emph{Journal of the Australian Mathematical Society, Series B}, 25(1):16--43, 1983.
+
+\bibitem{kibler2010} B.~Kibler, J.~Fatome, C.~Finot, G.~Millot, F.~Dias, G.~Genty, N.~Akhmediev, and
+J.~M. Dudley. The Peregrine soliton in nonlinear fibre optics. \emph{Nature Physics}, 6:790--795, 2010.
+
+\bibitem{chabchoub2011} A.~Chabchoub, N.~P. Hoffmann, and N.~Akhmediev. Rogue wave observation in a water
+wave tank. \emph{Physical Review Letters}, 106:204502, 2011.
+
+\bibitem{benjaminfeir1967} T.~B. Benjamin and J.~E. Feir. The disintegration of wave trains on deep water.
+Part 1. Theory. \emph{Journal of Fluid Mechanics}, 27(3):417--430, 1967.
+
+\bibitem{raissi2019} M.~Raissi, P.~Perdikaris, and G.~E. Karniadakis. Physics-informed neural networks: A deep
+learning framework for solving forward and inverse problems involving nonlinear partial differential
+equations. \emph{Journal of Computational Physics}, 378:686--707, 2019.
+
+\bibitem{lu2021deepxde} L.~Lu, X.~Meng, Z.~Mao, and G.~E. Karniadakis. DeepXDE: A deep learning library for
+solving differential equations. \emph{SIAM Review}, 63(1):208--228, 2021.
+
+\bibitem{pu2021} J.-C. Pu, J.~Li, and Y.~Chen. Soliton, breather, and rogue wave solutions for solving the
+nonlinear Schr\"odinger equation using a deep learning method with physical constraints.
+\emph{Chinese Physics B}, 30(6):060202, 2021.
+
+\bibitem{tancik2020} M.~Tancik et~al. Fourier features let networks learn high frequency functions in low
+dimensional domains. In \emph{Advances in Neural Information Processing Systems 33}, 2020.
+
+\bibitem{kingma2015} D.~P. Kingma and J.~Ba. Adam: A method for stochastic optimization. In
+\emph{International Conference on Learning Representations}, 2015.
+
+\bibitem{liu1989} D.~C. Liu and J.~Nocedal. On the limited memory BFGS method for large scale optimization.
+\emph{Mathematical Programming}, 45:503--528, 1989.
+
+\bibitem{sobol1967} I.~M. Sobol'. On the distribution of points in a cube and the approximate evaluation of
+integrals. \emph{USSR Computational Mathematics and Mathematical Physics}, 7(4):86--112, 1967.
+
+\bibitem{wang2024causality} S.~Wang, S.~Sankaran, and P.~Perdikaris. Respecting causality for training
+physics-informed neural networks. \emph{Computer Methods in Applied Mechanics and Engineering},
+421:116813, 2024.
+
+\bibitem{wu2023} C.~Wu, M.~Zhu, Q.~Tan, Y.~Kartha, and L.~Lu. A comprehensive study of non-adaptive and
+residual-based adaptive sampling for physics-informed neural networks. \emph{Computer Methods in Applied
+Mechanics and Engineering}, 403:115671, 2023.
+
+\bibitem{taha1984} T.~R. Taha and M.~J. Ablowitz. Analytical and numerical aspects of certain nonlinear
+evolution equations. II. Numerical, nonlinear Schr\"odinger equation. \emph{Journal of Computational
+Physics}, 55(2):203--230, 1984.
+
+\bibitem{rahaman2019} N.~Rahaman et~al. On the spectral bias of neural networks. In \emph{Proceedings of the
+36th International Conference on Machine Learning}, 2019.
+
+\bibitem{krishnapriyan2021} A.~S. Krishnapriyan, A.~Gholami, S.~Zhe, R.~M. Kirby, and M.~W. Mahoney.
+Characterizing possible failure modes in physics-informed neural networks. In \emph{Advances in Neural
+Information Processing Systems 34}, 2021.
+
+\bibitem{wang2021gradient} S.~Wang, Y.~Teng, and P.~Perdikaris. Understanding and mitigating gradient flow
+pathologies in physics-informed neural networks. \emph{SIAM Journal on Scientific Computing},
+43(5):A3055--A3081, 2021.
+
+\bibitem{wilcoxon1945} F.~Wilcoxon. Individual comparisons by ranking methods. \emph{Biometrics Bulletin},
+1(6):80--83, 1945.
+
+\end{thebibliography}
+
+\end{document}
